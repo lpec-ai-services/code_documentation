@@ -1,6 +1,6 @@
 ---
 name: tripoli4-input-deck
-description: Step-by-step method to write a NEW TRIPOLI-4® (T4, v12) input deck (data file / jeu de données) from scratch — house rules (LANG ENGLISH, // comments, TITLE first in GEOMETRY) and the order to build the blocks GEOMETRY, BOUNDARY_CONDITION, COMPOSITION, GEOMCOMP, SOURCES_LIST, RESPONSES, GRID_LIST, SCORE, SIMULATION. Use when the user asks to create, draft, scaffold or restructure a TRIPOLI-4 input file. Keyword syntax comes from the tripoli4 skill's user guide. Not for TRIPOLI-5 (Python API).
+description: Step-by-step method to write a NEW TRIPOLI-4® (T4, v12) input deck (data file / jeu de données) from scratch — house rules (LANG ENGLISH, // comments, TITLE first in GEOMETRY), isotope naming (C-NAT, bound hydrogen H1_ZRH / H1_H2O), temperature interpolation and the order to build the blocks GEOMETRY, BOUNDARY_CONDITION, COMPOSITION, GEOMCOMP, SOURCES_LIST, RESPONSES, GRID_LIST, SCORE, SIMULATION. Use when the user asks to create, draft, scaffold or restructure a TRIPOLI-4 input file. Keyword syntax comes from the tripoli4 skill's user guide. Not for TRIPOLI-5 (Python API).
 ---
 
 # Building a new TRIPOLI-4® input deck
@@ -99,6 +99,22 @@ Leakage is the default on the outer boundary, so this block is only needed for `
 
 One entry per material: `POINT_WISE <temperature> <NAME>`, the number of isotopes, then `isotope concentration` pairs. The count after `COMPOSITION` must equal the number of materials. Isotope names must exist in the nuclear-data dictionary (ch. 3). Give materials explicit UPPERCASE names (`FUEL_UO2`, `WATER_300K`) — they are reused in `GEOMCOMP`, `RESPONSES` and `SCORE`.
 
+#### Isotope naming specifics
+
+- **Natural elements take the `-NAT` suffix.** An element given in natural abundance is named after the natural-abundance file with `-NAT` appended (ch. 10.1, PDF p. 130). Carbon is **`C-NAT`**, not `C` or `C12`. The same goes for any other natural element (`FE-NAT`, `SI-NAT`, …). `-NAT-SPLIT` forces the split into isotopes with the abundance file.
+- **Bound hydrogen uses its thermal-scattering name.** When H1 is chemically bound in a molecule or crystal, the free-gas `H1` must be replaced by the bound isotope so the thermal scattering law S(α,β) is applied (ch. 3, PDF p. 29–30):
+
+  | Material | Isotope to use instead of the free one |
+  |---|---|
+  | Zirconium hydride ZrH₂ (e.g. TRIGA fuel) | `H1_ZRH` |
+  | Light water | `H1_H2O` (or `H_H2O`) |
+  | Polyethylene / CH₂ polymers | `H1_CH2` (or `H_CH2`) |
+  | Heavy water | `D_D2O` (deuterium) |
+  | Graphite | `C_G` (or `C_GRAPHITE`) for the carbon |
+
+  The exact spelling depends on the dictionary file in use (`H_H2O` vs `H1_H2O`), so check it there. A material with free `H1` instead of the bound name runs without error but gives wrong thermal spectra, keff and reaction rates. Only the bound partner changes: in ZrH₂, write `H1_ZRH`, and keep the zirconium isotopes as they are.
+- **Temperatures are integers in kelvin** (`300`, not `300.`; ch. 10.1). Pointwise data only exist at the temperatures processed in the library (often 294, 600, 900, 1200 K…). If the user asks for a temperature that is unusually specific (`565 K`, `1073 K`…) and not in the library, enable the stochastic temperature interpolation in `SIMULATION` (Step 11): `TEMPERATURE_INTERPOL LINEAR` (or `SQRT`). The code then interpolates between the two closest library temperatures (ch. 22.1, PDF p. 291–292). It cannot be combined with analog transport, perturbations, GENDF multigroup transport, the cross-section / nuclei special outputs, `SPEED_UP` or adjoint IFP, and it disables the speed-up (unionized grid). The other option is to generate cross-sections at that temperature with NJOY (`-j`, ch. 10.4). Thermal-scattering data (`H1_H2O`, `H1_ZRH`…) also exist only at tabulated temperatures, so tell the user which temperature is actually used.
+
 ### Step 5 — `GEOMCOMP … END_GEOMCOMP` (ch. 11)
 
 `<NAME> nb(volumes) vol(1) … vol(n)` per composition. Every non-fictive, non-lattice volume must get exactly one composition; fictive volumes get none.
@@ -125,7 +141,7 @@ Only if needed, each after the blocks it depends on: `VARIANCE_REDUCTION` (ch. 1
 
 ### Step 11 — `SIMULATION … END_SIMULATION` (ch. 22, `22-defining-numerical-simulation-parameters.md`)
 
-Last block. Mandatory: `BATCH`, `SIZE`, `PARTICLE n <TYPES>`. Then the mode: `CRITICALITY` (+ `DISCARD n` for inactive batches), `FIXED_SOURCES_CRITICALITY`, or nothing / `SHIELDING` for shielding. Useful options: `EDITION`, `ENERGY_INF/ENERGY_SUP`, `XML_EXPORT`, `KEEP_RESULT`. In shielding mode monitoring adds 500 particles in batch 1 (`MONITORING 0` disables it).
+Last block. Mandatory: `BATCH`, `SIZE`, `PARTICLE n <TYPES>`. Then the mode: `CRITICALITY` (+ `DISCARD n` for inactive batches), `FIXED_SOURCES_CRITICALITY`, or nothing / `SHIELDING` for shielding. Useful options: `EDITION`, `ENERGY_INF/ENERGY_SUP`, `XML_EXPORT`, `KEEP_RESULT`, and `TEMPERATURE_INTERPOL LINEAR` when a material temperature is not in the library (see Step 4). In shielding mode monitoring adds 500 particles in batch 1 (`MONITORING 0` disables it).
 
 ### Step 12 — Check before delivering
 
@@ -134,6 +150,8 @@ Last block. Mandatory: `BATCH`, `SIZE`, `PARTICLE n <TYPES>`. Then the mode: `CR
 - [ ] `TITLE` is the first line after `GEOMETRY`; no comment between them.
 - [ ] Every block is closed by its own `END…` keyword (`ENDV`, `ENDGEOM`, `END_COMPOSITION`, …).
 - [ ] Every count (`COMPOSITION n`, `SOURCES_LIST n`, `RESPONSES n`, `GRID_LIST n`, `SCORE n`, isotopes, volumes in lists) matches the items that follow.
+- [ ] Natural elements written with `-NAT` (carbon = `C-NAT`); bound hydrogen uses its thermal-scattering name (`H1_ZRH` in ZrH₂, `H1_H2O` in water, …); every isotope name exists in the dictionary.
+- [ ] Temperatures are integers; if any is not in the library, `TEMPERATURE_INTERPOL` is in `SIMULATION`.
 - [ ] Every volume has one composition; names used in `GEOMCOMP`/`RESPONSES`/`SCORE` are defined above.
 - [ ] Energy grids cover the simulation energy domain.
 - [ ] Run a short test (few batches) and read the geometry checks and warnings in the output (ch. 26).
@@ -290,6 +308,7 @@ END_SIMULATION
 
 Notes on the skeleton:
 
+- The materials are copied from the guide's example. In a real deck, apply the isotope rules of Step 4: `H1` in the solution is bound in water, so it would be `H1_H2O`; the natural elements `SI` and `CA` in the concrete would be `SI-NAT` and `CA-NAT`. Check the names in your dictionary.
 - Compositions are written with the isotope count on the same line as the name; the guide also writes it on the next line. Both are free-format and equivalent.
 - The `SCORE` entries use the full form of ch. 15.7 (`NAME`, response name, estimator). The guide's ch. 5 example uses the short form (`1 TRACK` / `GRID …` / `VOLUME LIST …`). Both are valid; keep one form per deck.
 - Before reusing any piece, re-read its chapter: the skeleton shows the structure, the guide is the reference.
