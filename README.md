@@ -9,6 +9,8 @@ skills/
 ├── tripoli4/              # TRIPOLI-4® v12 user guide (CEA-R-6599, PDF)
 │   ├── SKILL.md           # when to use + how to navigate + topic → chapter map
 │   └── docs/              # generated: one .md per chapter, TOC.md, _meta.json
+├── tripoli4-input-deck/   # hand-written method: build a new T4 deck step by step (uses tripoli4/docs)
+│   └── SKILL.md
 ├── tripoli5/              # TRIPOLI-5® docs (tripoli5.asnr.dev, Sphinx site)
 │   ├── SKILL.md
 │   └── docs/              # generated: one .md per page, INDEX.md, _meta.json

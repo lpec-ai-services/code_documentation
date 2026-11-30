@@ -22,6 +22,7 @@ If `docs/` has only a `.gitkeep` file, the docs haven't been synced. Tell the us
 4. Keywords exist in English and French (`SOURCES_LIST` = `LISTE_SOURCES`). Use the language of the user's existing deck, and translate with `48-translation-keywords.md` (table: English | French | Default (old)).
 5. Cite the chapter and PDF page, e.g. "(ch. 12 *Defining sources*, PDF p. 141)".
 6. TRIPOLI-4 and TRIPOLI-5 have different input models (keyword data set vs Python API). Never mix them.
+7. To write a **new input deck from scratch**, also load the `tripoli4-input-deck` skill (`../tripoli4-input-deck/SKILL.md`): house rules (`LANG ENGLISH`, `//` comments, `TITLE` first in `GEOMETRY`) and the step-by-step build order.
 
 ## Where to look
 
