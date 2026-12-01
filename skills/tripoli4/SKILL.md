@@ -1,9 +1,11 @@
 ---
 name: tripoli4
-description: TRIPOLI-4® (version 12) Monte Carlo particle transport code from CEA — user guide CEA-R-6599. Use for any question about TRIPOLI-4 / T4 input files (keyword data sets), geometry (combinatorial or surface-based, lattices, SMASH/VMINUS operators), compositions, sources, responses, scores, variance reduction (INIPOND, AMS, weight windows, CADIS), simulation parameters, criticality, perturbations, depletion, activation, parallelism, T4G visualizer, output files and couplings (ROOT, GEANT4, MORET, DARWIN). Not for TRIPOLI-5, which has its own skill.
+description: TRIPOLI-4® (version 12) Monte Carlo particle transport code from CEA — user guide CEA-R-6599. Use for any question about TRIPOLI-4 / T4 input files (keyword data sets), geometry (combinatorial or surface-based, lattices, SMASH/VMINUS operators), compositions, sources, responses, scores, variance reduction (INIPOND, AMS, weight windows, CADIS), simulation parameters, criticality, perturbations, depletion, activation, parallelism, T4G visualizer, output files and couplings (ROOT, GEANT4, MORET, DARWIN). Also use it to write or fix a TRIPOLI-4 input deck (follow deck-building.md). Not for TRIPOLI-5, which has its own skill.
 ---
 
 # TRIPOLI-4® user guide (v12, CEA-R-6599)
+
+> **Writing a new input deck, or rewriting one? Read `deck-building.md` (in this folder) FIRST, and follow it step by step.** It gives the mandatory rules (`LANG ENGLISH` on line 1, `//` comments, `TITLE` right after `GEOMETRY`, a count before every list, one block at a time), the block order with a template for each block, a final audit, a complete example deck and the errors already seen. Use the guide in `docs/` for the syntax of each block, as `deck-building.md` tells you.
 
 The full user guide is in `docs/`, converted from the PDF, with one Markdown file per chapter. Paths are relative to this file's directory.
 
@@ -19,15 +21,16 @@ If `docs/` has only a `.gitkeep` file, the docs haven't been synced. Tell the us
 1. Find the chapter in the table below or in `docs/TOC.md`, or grep `docs/` for the exact keyword.
 2. Read the syntax block and the notes after it before writing any input deck. Keyword spelling, block order and `END_…` terminators matter. `47-data-entry-sequence.md` gives the order of everything in an input file.
 3. Copy syntax from the guide, and don't invent keywords. If something isn't in the guide, say so.
-4. Keywords exist in English and French (`SOURCES_LIST` = `LISTE_SOURCES`). Use the language of the user's existing deck, and translate with `48-translation-keywords.md` (table: English | French | Default (old)).
+4. Keywords exist in English and French (`SOURCES_LIST` = `LISTE_SOURCES`). New decks are always written in English (`LANG ENGLISH`). When you edit an existing French or "old" deck, translate it to English with `48-translation-keywords.md` (table: English | French | Default (old)).
 5. Cite the chapter and PDF page, e.g. "(ch. 12 *Defining sources*, PDF p. 141)".
 6. TRIPOLI-4 and TRIPOLI-5 have different input models (keyword data set vs Python API). Never mix them.
-7. To write a **new input deck from scratch**, also load the `tripoli4-input-deck` skill (`../tripoli4-input-deck/SKILL.md`): house rules (`LANG ENGLISH`, `//` comments, `TITLE` first in `GEOMETRY`) and the step-by-step build order.
+7. To write a deck, follow `deck-building.md`: Part B for the blocks, Part C audit before answering.
 
 ## Where to look
 
 | Topic | Files |
 |---|---|
+| **Writing a new deck (procedure, templates, audit)** | `deck-building.md` (this folder, not `docs/`) |
 | Running the code, nuclear data, path & dictionary files | `01` generalities · `02` cross-sections · `03` path and dictionary files |
 | Units, conventions, frames, **list of calculation commands** | `04` general considerations |
 | A complete small input; comments and `#include`-style file insertion | `05` example · `06` comments and inserting files · `46` example of geometry (App. A) |
