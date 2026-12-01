@@ -1,6 +1,6 @@
 ---
 name: tripoli4-input-deck
-description: Step-by-step method to write a NEW TRIPOLI-4® (T4, v12) input deck (data file / jeu de données) from scratch — house rules (LANG ENGLISH, // comments, TITLE first in GEOMETRY), isotope naming (C-NAT, bound hydrogen H1_ZRH / H1_H2O), temperature interpolation and the order to build the blocks GEOMETRY, BOUNDARY_CONDITION, COMPOSITION, GEOMCOMP, SOURCES_LIST, RESPONSES, GRID_LIST, SCORE, SIMULATION. Use when the user asks to create, draft, scaffold or restructure a TRIPOLI-4 input file. Keyword syntax comes from the tripoli4 skill's user guide. Not for TRIPOLI-5 (Python API).
+description: Step-by-step method to write a NEW TRIPOLI-4® (T4, v12) input deck (data file / jeu de données) from scratch — house rules (LANG ENGLISH, // comments, TITLE first in GEOMETRY), the count-then-list convention, isotope naming (C-NAT, bound hydrogen H1_ZRH / H1_H2O), temperature interpolation and the order to build the blocks GEOMETRY, BOUNDARY_CONDITION, COMPOSITION, GEOMCOMP, SOURCES_LIST, RESPONSES, GRID_LIST, SCORE, SIMULATION. Use when the user asks to create, draft, scaffold or restructure a TRIPOLI-4 input file. Keyword syntax comes from the tripoli4 skill's user guide. Not for TRIPOLI-5 (Python API).
 ---
 
 # Building a new TRIPOLI-4® input deck
@@ -55,6 +55,44 @@ ENDGEOM
 
 `title` is any character string of at most 256 characters. Make it describe the case; it is printed in the output.
 
+### 4. Count-then-list: a number first, then the elements
+
+**This is the single most frequent source of parse errors when writing decks by hand.** TRIPOLI-4 lists are never "just the elements": almost every list keyword expects **`nb(elements)` on the same line (or immediately after), followed by exactly that many elements**. The parser reads the first integer as a count; if it does not match what follows, the error message points at a word far from the real cause ("error occured before/about line N, next word is …").
+
+**The rule of thumb: when in doubt, ask "is there a number expected here?" — for any list-like construct, the answer is yes.** Write the count, then the elements, and double-check that they match.
+
+Full inventory of the count-then-list constructs (verified against the v12 guide):
+
+| Block / keyword | Syntax | Count means | Guide |
+|---|---|---|---|
+| `GEOMCOMP` line | `<NAME> nb(vols) vol(1)…vol(n)` | number of volumes in the list | ch. 11, PDF p. 138 |
+| `COLOR` line | `<COLOR> nb(vols) vol(1)…vol(n)` | number of volumes in the list (same syntax as GEOMCOMP) | ch. 7.12.1, PDF p. 102 |
+| `POINT_WISE` / `DENSITY` composition | `<NAME>` then `nb(isotopes)`, then `isotope conc` pairs | number of isotopes in the material | ch. 10.1, PDF p. 129–130 |
+| `SMASH` / `VMINUS` / `INTE` / `UNION` (geometry operators) | `SMASH nb(volu) vol(1)…vol(n)` | number of volumes in the operator list | ch. 7.8, PDF p. 72–80 |
+| `CHECK_GEOM` | `LIST nb(points)` | number of points to display | ch. 7.13.2, PDF p. 105 |
+| `SCAN_GEOM_1D` / `SCAN_GEOMCOMP` | `PATH nb(paths)` then start/stop coords per path | number of scan paths | ch. 7.13.3–4, PDF p. 106–107 |
+| `CHECK_TRACKING` | `SPHERE`/`POINT X Y Z R` then `nb(paths)` | number of tracking paths | ch. 7.13.5, PDF p. 107 |
+| `VOLSURF` | `SURFACE nb(surfaces) …` / `VOLUME nb(volumes) …` | number of surfaces / volumes given | ch. 8, PDF p. 119 |
+| `BOUNDARY_CONDITION` | `nb(conditions)` then one line per condition | number of boundary conditions | ch. 9.1, PDF p. 124 |
+| `SOURCES_LIST` | `nb(sources)` then the sources | number of sources in the list | ch. 12, PDF p. 139 |
+| Source spatial distribution (factorized) | `VOLUME nb(vols) …` / `COMPOSITION nb(compos) …` | number of volumes / compositions | ch. 12.2.2, PDF p. 142 |
+| `RESPONSES` | `nb(responses)` then the responses | number of responses in the list | ch. 13, PDF p. 192 |
+| `INTERACTION` (reaction rate) | `INTERACTION nb(interactions) code(1)…code(n)` | number of NJOY interaction codes | ch. 13.2, PDF p. 197 |
+| `NUCLEI` (sum of reaction rates) | `NUCLEI nb(rate) name(1)…name(n)` | number of nuclei summed | ch. 13.3, PDF p. 199 |
+| `GRID_LIST` grid | `<NAME> nb(bounds) bound(1)…bound(n)` | **number of bounds** (one more than the number of intervals) | ch. 14, PDF p. 213 |
+| SCORE geometric element | `VOLUME LIST/SUM nb(elements) …`, `FRONTIER LIST/SUM nb(pairs) …`, `CELL LIST/SUM nb(cells) …`, `POINT LIST nb(points) …` | number of volumes / frontier pairs / cells / points | ch. 15.7, PDF p. 218–225 |
+| SCORE filtering | `FILTER VOLU LIST nb(volu) …`, `FILTER_BY_COMPOSITION nb(compo) …` | number of filter volumes / compositions | ch. 15.6–15.7, PDF p. 218 |
+| `HOMOGENIZE` | `NBMAT nb(compo)`; per composition `VOLUME LIST nb(volu) …` | number of compositions / volumes | ch. 21, PDF p. 274 |
+| `STORAGE` | `nb(items-stored)`; per file `VOLU LIST nb(volu) …`, `FRONTIER LIST nb(boundaries) …` | number of dump files / filter elements | ch. 27, PDF p. 350 |
+| `PERTURBATION_LIST` | `nb(perturb)`; per perturbation `<CONCENTRATION_OR_DENSITY> nb(compo)`, `name VOLUME LIST nb(volu) …`, `SCORE LIST nb(scores) …` | number of perturbations / compositions / volumes / scores | ch. 28, PDF p. 352–353 |
+
+Notes on the table:
+
+- **Grids count bounds, not intervals.** A grid with N energy groups has N+1 bounds: `GRID_FLUX 6` followed by 6 values gives 5 intervals (ch. 14, PDF p. 213). Writing `GRID_FLUX 5` for 6 bounds is the classic off-by-one that makes the parser choke on the last bound ("next word is <value>").
+- **`FRONTIER` counts pairs.** Each frontier is *two* volume numbers (`vol1 vol2`, with `-1` for outside). `FRONTIER LIST 4` is followed by 8 integers (4 surfaces), not 4.
+- **`VOLUME SUM n v1…vn` and `VOLUME LIST n v1…vn` both take the count.** A single-volume score is `VOLUME SUM 1 1`, not `VOLUME SUM 1`. Same for `FRONTIER`, `CELL`, `POINT`.
+- The block-level counts (`COMPOSITION n`, `SOURCES_LIST n`, `RESPONSES n`, `GRID_LIST n`, `SCORE n`) must match the number of entries in the block, and every nested count above must match its list.
+
 ## Building the deck, step by step
 
 Write the blocks **in this order**. A block may only refer to things already defined above it (ch. 4.7 and Figure 4.4, `04-general-considerations-data-conventions-units-fram.md`, PDF p. 39–42). The exact step-by-step syntax of every block is in `../tripoli4/docs/47-data-entry-sequence.md` (App. B, PDF p. 525–551).
@@ -84,20 +122,22 @@ LANG ENGLISH
 1. `GEOMETRY`, then **`TITLE`** immediately (rule 3), then `//` comments.
 2. Choose the description: combinatorial (`TYPE` + `VOLU … COMBI`, overlap tests are automatic) or surface-based (`SURF` + `VOLU … EQUA PLUS/MINUS`, no overlap test). Both can be mixed.
 3. Define all `TYPE` / `SURF` before the `VOLU` that use them.
-4. Define the volumes from the outside in. Each `VOLU` ends with `ENDV`. Use the operators in the order of App. B C-3.f: `SMASH`, `VMINUS`, `INTE`, `UNION`, then `FICTIVE`, `VOL_EXCEPT`. Volume numbers must not start with `0`.
+4. Define the volumes from the outside in. Each `VOLU` ends with `ENDV`. Use the operators in the order of App. B C-3.f: `SMASH`, `VMINUS`, `INTE`, `UNION`, then `FICTIVE`, `VOL_EXCEPT`. Volume numbers must not start with `0`. Every operator takes **`nb(volu)` before its list**: `SMASH 2 1 3`, not `SMASH 1 3`.
+   - **`FICTIVE` and `SMASH` are incompatible on the same volume.** A fictive volume has no geometry of its own (no centre, no boundary), so it cannot be the target of a `SMASH` operation. If you need to subtract a shape from a volume, define the shape as a real (non-fictive) volume and use `SMASH 1 <shape_vol>`. A fictive volume is only useful as an *argument* to an operator applied to another volume, or for defining source domains.
+   - **Overlapping volumes without operators.** In combinatorial geometry, if two volumes overlap (e.g. a sphere inside a box), TRIPOLI-4® detects the overlap automatically. You do not need `SMASH` or `FICTIVE` to make them coexist — just define both as real volumes and assign each its composition in `GEOMCOMP`. The code resolves which material applies at any point by volume priority (lowest volume number wins in the overlap region). Use `SMASH` only when you want to explicitly *remove* a sub-region from a volume (e.g. hollowing out a tank wall).
 5. Add at least one `GRAPH` 2D-cut (and `COLOR`) to check the geometry, and `POSITION x y z` to check points.
 6. Close with `ENDGEOM`.
 7. Check: run the deck once with only the geometry and look at the 2D views (or T4G, ch. 38). Lengths below 1e-4 cm are meaningless (ch. 7.1).
 
-Optional, after the geometry: `VOLSURF … END_VOLSURF` (ch. 8) to give volumes/areas used to normalize scores.
+Optional, after the geometry: `VOLSURF … END_VOLSURF` (ch. 8) to give volumes/areas used to normalize scores — both entries are count-then-list (`SURFACE nb(surfaces) …`, `VOLUME nb(volumes) …`).
 
 ### Step 3 — `BOUNDARY_CONDITION … END_BOUNDARY_CONDITION` (ch. 9, optional)
 
-Leakage is the default on the outer boundary, so this block is only needed for `REFLECTION`, `TRANSLATION`, `COSINUS`, `ALBEDO` or `ROTATION`. Each line is `num(vol) <TYPE_CONDITION> num(face)`: the condition is oriented and applies to particles leaving that volume through that face.
+Leakage is the default on the outer boundary, so this block is only needed for `REFLECTION`, `TRANSLATION`, `COSINUS`, `ALBEDO` or `ROTATION`. The block starts with **`nb(conditions)`**, then one line per condition: `num(vol) <TYPE_CONDITION> num(face)`: the condition is oriented and applies to particles leaving that volume through that face. For `ALBEDO`, the albedo value β precedes the face number; for `ROTATION`, the axis data (Xc Yc Zc ux uy uz α) precede the face number.
 
 ### Step 4 — `COMPOSITION … END_COMPOSITION` (ch. 10, `10-defining-compositions.md`)
 
-One entry per material: `POINT_WISE <temperature> <NAME>`, the number of isotopes, then `isotope concentration` pairs. The count after `COMPOSITION` must equal the number of materials. Isotope names must exist in the nuclear-data dictionary (ch. 3). Give materials explicit UPPERCASE names (`FUEL_UO2`, `WATER_300K`) — they are reused in `GEOMCOMP`, `RESPONSES` and `SCORE`.
+One entry per material: `POINT_WISE <temperature> <NAME>`, **the number of isotopes**, then `isotope concentration` pairs. The count after `COMPOSITION` must equal the number of materials; the isotope count inside each material must equal the number of `isotope conc` pairs that follow. Isotope names must exist in the nuclear-data dictionary (ch. 3). Give materials explicit UPPERCASE names (`FUEL_UO2`, `WATER_300K`) — they are reused in `GEOMCOMP`, `RESPONSES` and `SCORE`.
 
 #### Isotope naming specifics
 
@@ -119,25 +159,51 @@ One entry per material: `POINT_WISE <temperature> <NAME>`, the number of isotope
 
 `<NAME> nb(volumes) vol(1) … vol(n)` per composition. Every non-fictive, non-lattice volume must get exactly one composition; fictive volumes get none.
 
+**Syntax gotcha:** the first integer after the name is a **count**, not a volume number. `AIR 1 1` means "composition AIR applied to 1 volume: volume 1". It does NOT mean "composition AIR applied to volumes 1 and 1". If you write `POLYETHYLENE 1 2`, that means "1 volume: volume 2", not "volumes 1 and 2". For two volumes it would be `POLYETHYLENE 2 1 2`. A common mistake is to list all volume numbers without the count, which makes the code misread the first volume number as the count.
+
 ### Step 6 — `SOURCES_LIST … END_SOURCES_LIST` (ch. 12, `12-defining-sources.md`)
 
-Number of sources, optional `NORM`, then for each source: particle type, spatial part (`POINT` or `FACTORIZED` with `FRAME` and `GEOMETRIC_DISTRIBUTION`), `ANGULAR_DISTRIBUTION`, `ENERGETIC_DISTRIBUTION`, `TIME_DISTRIBUTION`, closing keyword. The guide writes the closing keyword `END_SOURCE` in ch. 12 syntax and `END_SOURCES` in its examples and in the translation table (App. C); use `END_SOURCES` as in the guide's worked example. For a criticality case the source is only the initial guess: spread it over the fissile volumes.
+Structure (ch. 12, PDF p. 139):
+
+```
+SOURCES_LIST nb(sources)
+NORM norm(list)          ← optional, BEFORE any SOURCE
+SOURCE <PARTICLE_TYPE>
+  ... spatial, angular, energy, time ...
+END_SOURCE               ← closes one source
+...                      ← repeat for each source
+END_SOURCES_LIST         ← closes the whole block
+```
+
+- **`NORM` goes before the first `SOURCE`, not after `END_SOURCE`.** Placing it after a source makes the parser expect another `SOURCE` or `END_SOURCES_LIST` and it fails with "next keyword expected is END_SOURCES_LIST". The norm sets the total intensity for the whole list; individual sources then get relative weights.
+- **Closing keyword per source:** the guide's ch. 12 syntax block writes `END_SOURCE`, but its worked examples (and the translation table, App. C) use `END_SOURCES`. Both are accepted by the code; use `END_SOURCE` (singular) to match the ch. 12 syntax diagram.
+- For a criticality case the source is only the initial guess: spread it over the fissile volumes.
+- Factorized spatial distributions are count-then-list too: `VOLUME nb(vols) vol(1)…vol(n)` or `COMPOSITION nb(compos) compo(1)…compo(n)` (ch. 12.2.2, PDF p. 142).
 
 ### Step 7 — `RESPONSES … END_RESPONSES` (ch. 13)
 
-What is computed: `FLUX`, `CURRENT`, `REACTION`, `DOSE`, `DEPOSITED_ENERGY`, … Always give a `NAME` to each response so scores refer to names, not to positions (numbering shifts when a response is added). Reaction codes are in tables 13.1/13.2.
+What is computed: `FLUX`, `CURRENT`, `REACTION`, `DOSE`, `DEPOSITED_ENERGY`, … The block starts with **`nb(responses)`**. Always give a `NAME` to each response so scores refer to names, not to positions (numbering shifts when a response is added). Reaction codes are in tables 13.1/13.2; the `INTERACTION` keyword is count-then-list: `INTERACTION nb(interactions) code(1)…code(n)` (ch. 13.2, PDF p. 197), and summing rates over nuclei uses `NUCLEI nb(rate) name(1)…name(n)` (ch. 13.3, PDF p. 199).
 
 ### Step 8 — `GRID_LIST … END_GRID_LIST` (ch. 14)
 
-Energy (and time/angle) grids by name. Predefined grids (`GAM2`, `APOLLO_172`, `TRIPOLI_315`, …) need no bounds. User grids: nb(bounds) then the bounds, monotonic; there is one more bound than intervals. `IN_LIN n` / `IN_LOG n` generate bounds and count in nb(bounds).
+Energy (and time/angle) grids by name. Predefined grids (`GAM2`, `APOLLO_172`, `TRIPOLI_315`, …) need no bounds. User grids: **`nb(bounds)` then the bounds**, monotonic; there is one more bound than intervals — a grid with N groups has N+1 bounds (ch. 14, PDF p. 213). `IN_LIN n` / `IN_LOG n` generate interpolated values and count in nb(bounds): the total bound number must include every interpolated value.
 
 ### Step 9 — `SCORE … END_SCORE` (ch. 15, `15-defining-scores.md`)
 
-Per score: optional `NAME`, the response (name or number), the estimator (`TRACK`, `COLL`, `SURF`, `FLUX_PT`), `GRID <grid>`, then the geometric element (`VOLUME LIST/SUM`, `FRONTIER LIST/SUM vol1 vol2`, `CELL …`, `POINT LIST`). The `SCORE` count must match.
+The block starts with **`nb(scores)`**. Per score: optional `NAME`, the response (name or number), the estimator (`TRACK`, `COLL`, `SURF`, `FLUX_PT`), `GRID <grid>` (or `WHOLE_GRID` / `2D_GRID`), then the geometric element. **Every geometric element is count-then-list** (ch. 15.7, PDF p. 218–225):
+
+```
+VOLUME LIST nb(vols) vol(1)…vol(n)        or   VOLUME SUM nb(vols) vol(1)…vol(n)
+FRONTIER LIST nb(pairs) v1a v1b v2a v2b …  (each frontier = two volume numbers, -1 outside)
+CELL LIST nb(cells) …                      (per cell: volume, lattice, depth, cell indices)
+POINT LIST nb(points) X Y Z …              (optionally preceded by EXCLUSION radius)
+```
+
+A single-volume score is `VOLUME SUM 1 1` (count 1, then volume 1), not `VOLUME SUM 1`. Filtering uses the same pattern: `FILTER VOLU LIST nb(volu) …`, `FILTER_BY_COMPOSITION nb(compo) …` (ch. 15.6, PDF p. 218).
 
 ### Step 10 — Optional blocks
 
-Only if needed, each after the blocks it depends on: `VARIANCE_REDUCTION` (ch. 17–20), `PERTURBATION_LIST` (ch. 28–30), `HOMOGENIZE` (ch. 21), `CALCULATION` volume/density checks (ch. 23), `STORAGE` (ch. 27), `OUTPUT` (ch. 31), depletion/activation (ch. 40–41).
+Only if needed, each after the blocks it depends on: `VARIANCE_REDUCTION` (ch. 17–20), `PERTURBATION_LIST` (ch. 28–30 — `nb(perturb)`, then per perturbation `nb(compo)`, `VOLUME LIST nb(volu)`, `SCORE LIST nb(scores)`), `HOMOGENIZE` (ch. 21 — `NBMAT nb(compo)`, per composition `VOLUME LIST nb(volu)`), `CALCULATION` volume/density checks (ch. 23), `STORAGE` (ch. 27 — `nb(items-stored)`, per file `VOLU LIST nb(volu)` / `FRONTIER LIST nb(boundaries)`), `OUTPUT` (ch. 31), depletion/activation (ch. 40–41).
 
 ### Step 11 — `SIMULATION … END_SIMULATION` (ch. 22, `22-defining-numerical-simulation-parameters.md`)
 
@@ -149,10 +215,12 @@ Last block. Mandatory: `BATCH`, `SIZE`, `PARTICLE n <TYPES>`. Then the mode: `CR
 - [ ] Only `//` comments, each one before a keyword, never between a keyword and its value.
 - [ ] `TITLE` is the first line after `GEOMETRY`; no comment between them.
 - [ ] Every block is closed by its own `END…` keyword (`ENDV`, `ENDGEOM`, `END_COMPOSITION`, …).
-- [ ] Every count (`COMPOSITION n`, `SOURCES_LIST n`, `RESPONSES n`, `GRID_LIST n`, `SCORE n`, isotopes, volumes in lists) matches the items that follow.
+- [ ] **Count-then-list audit (rule 4):** for every list in the deck — GEOMCOMP lines, COLOR lines, isotope counts, SMASH/VMINUS/INTE/UNION, BOUNDARY_CONDITION, SOURCES_LIST, RESPONSES, INTERACTION, NUCLEI, GRID bounds, SCORE VOLUME/FRONTIER/CELL/POINT, FILTER, HOMOGENIZE, STORAGE, PERTURBATION — the number written matches the elements that follow. Grids: nb(bounds) = number of groups + 1. FRONTIER: count is in *pairs*.
 - [ ] Natural elements written with `-NAT` (carbon = `C-NAT`); bound hydrogen uses its thermal-scattering name (`H1_ZRH` in ZrH₂, `H1_H2O` in water, …); every isotope name exists in the dictionary.
 - [ ] Temperatures are integers; if any is not in the library, `TEMPERATURE_INTERPOL` is in `SIMULATION`.
-- [ ] Every volume has one composition; names used in `GEOMCOMP`/`RESPONSES`/`SCORE` are defined above.
+- [ ] Every volume has one composition; names used in `GEOMCOMP`/`RESPONSES`/`SCORE` are defined above. In GEOMCOMP, the first integer after the name is a **count** (number of volumes), not a volume number: `AIR 1 1` = 1 volume (vol 1), `AIR 2 1 2` = 2 volumes (vols 1 and 2).
+- [ ] No `FICTIVE` volume has a `SMASH`/`VMINUS`/`INTE`/`UNION` operator applied to it.
+- [ ] In `SOURCES_LIST`, `NORM` (if present) is between the count and the first `SOURCE`, not after any `END_SOURCE`.
 - [ ] Energy grids cover the simulation energy domain.
 - [ ] Run a short test (few batches) and read the geometry checks and warnings in the output (ch. 26).
 
@@ -242,7 +310,7 @@ SI 1.6608E-2 CA 1.4989E-3 NA23 2.7780E-3
 END_COMPOSITION
 
 // ------------------------------------------------------------
-// VOLUME <-> MATERIAL
+// VOLUME <-> MATERIAL (first integer after the name is a COUNT)
 // ------------------------------------------------------------
 GEOMCOMP
 INOX_STEEL 2 3 6
@@ -253,6 +321,7 @@ END_GEOMCOMP
 
 // ------------------------------------------------------------
 // SOURCE: initial fission guess at the centre of the left solution
+// NORM goes BEFORE the first SOURCE, not after END_SOURCE
 // ------------------------------------------------------------
 SOURCES_LIST 1
 SOURCE NEUTRON
@@ -260,11 +329,11 @@ POINT -15.1 0. 199.57
 ANGULAR_DISTRIBUTION ISOTROPIC
 ENERGETIC_DISTRIBUTION SPECTRUM WATT_SPECTRUM
 TIME_DISTRIBUTION DIRAC 0.
-END_SOURCES
+END_SOURCE
 END_SOURCES_LIST
 
 // ------------------------------------------------------------
-// RESPONSES, GRIDS, SCORES
+// RESPONSES, GRIDS, SCORES (counts everywhere: responses, bounds, volumes)
 // ------------------------------------------------------------
 RESPONSES 2
 NAME FLUX_NEUTRON
@@ -276,17 +345,17 @@ INTERACTION 1 104
 END_RESPONSES
 
 GRID_LIST 1
-GRID_FLUX 10
-20. 5. 1. 0.1 0.01 1.E-3 1.E-4 1.E-5 1.E-6 1.E-11
+GRID_FLUX 6
+20. 5. 1. 0.1 0.01 1.E-11
 END_GRID_LIST
 
 SCORE 2
-// Track-length flux in the air above both solutions
+// Track-length flux in the air above both solutions (2 volumes: 4 and 7)
 NAME FLUX_AIR
 FLUX_NEUTRON TRACK
 GRID GRID_FLUX
 VOLUME LIST 2 4 7
-// U238 total reaction rate in both solutions
+// U238 total reaction rate in both solutions (2 volumes: 5 and 8)
 NAME U238_RATE_SOLUTION
 U238_TOTAL_REACTION_RATE TRACK
 GRID GRID_FLUX
@@ -310,12 +379,112 @@ Notes on the skeleton:
 
 - The materials are copied from the guide's example. In a real deck, apply the isotope rules of Step 4: `H1` in the solution is bound in water, so it would be `H1_H2O`; the natural elements `SI` and `CA` in the concrete would be `SI-NAT` and `CA-NAT`. Check the names in your dictionary.
 - Compositions are written with the isotope count on the same line as the name; the guide also writes it on the next line. Both are free-format and equivalent.
+- The grid `GRID_FLUX 6` has **6 bounds** (5 intervals): a common mistake is to write the number of intervals instead of the number of bounds.
 - The `SCORE` entries use the full form of ch. 15.7 (`NAME`, response name, estimator). The guide's ch. 5 example uses the short form (`1 TRACK` / `GRID …` / `VOLUME LIST …`). Both are valid; keep one form per deck.
 - Before reusing any piece, re-read its chapter: the skeleton shows the structure, the guide is the reference.
+
+## Common pitfalls (from real debugging sessions)
+
+These are errors that actually occurred when writing decks and the fixes:
+
+### 1. `FICTIVE` + `SMASH` on the same volume → "erreur decodage centre du volume"
+
+```
+// WRONG: fictive volume cannot be smashed (it has no geometry/centre)
+VOLU 2 COMBI 2 0 0 0 FICTIVE ENDV
+SMASH 1 1
+ENDV
+
+// RIGHT: define the shape as a real volume, then smash it from the other volume
+TYPE 2 SPHERE 10.
+VOLU 1 COMBI 1 0 0 100 ENDV          // air box
+VOLU 2 COMBI 2 0 0 0 ENDV            // sphere (real, not fictive)
+// If you need to hollow out the sphere from the box:
+// VOLU 1 COMBI 1 0 0 100 SMASH 2 1 ENDV
+```
+
+A `FICTIVE` volume has no centre and no boundary — it exists only as an operator argument or a source domain. Never put `SMASH` on a fictive volume.
+
+### 2. GEOMCOMP: the first integer is a COUNT, not a volume number
+
+```
+// WRONG: trying to assign vols 1 and 2 without the count
+AIR 1 2
+
+// RIGHT: "2" = two volumes, "1" and "2" are those volumes
+AIR 2 1 2
+```
+
+The error message "you should check coherency with number of volumes declared in composition" means the code read the first integer as a count that doesn't match the remaining numbers. Always write `<NAME> <count> <vol1> <vol2> …`. This is an instance of rule 4: it applies to every list in the deck, not only GEOMCOMP.
+
+### 3. `NORM` after `END_SOURCE` → "next keyword expected is END_SOURCES_LIST"
+
+```
+// WRONG: NORM placed after the source block
+SOURCES_LIST 1
+SOURCE NEUTRON
+POINT 0. 0. 0.
+ANGULAR_DISTRIBUTION ISOTROPIC
+ENERGETIC_DISTRIBUTION SPECTRUM MONOKINETIC 0.8
+TIME_DISTRIBUTION DIRAC 0.
+END_SOURCE
+NORM 13              ← parser expects END_SOURCES_LIST here, not NORM
+END_SOURCES_LIST
+
+// RIGHT: NORM before the first SOURCE
+SOURCES_LIST 1
+NORM 13              ← total intensity for the whole list
+SOURCE NEUTRON
+POINT 0. 0. 0.
+ANGULAR_DISTRIBUTION ISOTROPIC
+ENERGETIC_DISTRIBUTION SPECTRUM MONOKINETIC 0.8
+TIME_DISTRIBUTION DIRAC 0.
+END_SOURCE
+END_SOURCES_LIST
+```
+
+`NORM` is a parameter of the `SOURCES_LIST` block, not of an individual source. It must appear between `SOURCES_LIST n` and the first `SOURCE`.
+
+### 4. Grid: counting intervals instead of bounds → "error reading file … next word is <bound>"
+
+```
+// WRONG: 11 values listed but only 2 declared as bounds;
+// the parser reads "2", consumes two bounds, then chokes on the third value
+GRID_ENERGY 2
+20. 5. 1. 0.1 0.01 1.E-3 1.E-4 1.E-5 1.E-6 1.E-7 1.E-8 1.E-9 1.E-10 1.E-11
+
+// RIGHT: the count is the number of BOUNDS (one more than the number of groups)
+GRID_ENERGY 11
+20. 5. 1. 0.1 0.01 1.E-3 1.E-4 1.E-5 1.E-6 1.E-7 1.E-8 1.E-9 1.E-10 1.E-11
+```
+
+The error is reported "before/about" the first value that does not fit the declared count, which makes it look like a grid-value problem when it is really a count problem. Count your bounds: N groups → N+1 bounds (ch. 14, PDF p. 213).
+
+### 5. SCORE geometric element without its count → parse error at the next keyword or comment
+
+```
+// WRONG: VOLUME SUM expects nb(elements) then the list; "1" is read as the
+// count of one volume, and the parser then looks for the volume number —
+// it finds END_SCORE (or a comment / blank line) and fails
+SCORE 1
+1 TRACK
+GRID GRID_ENERGY
+VOLUME SUM 1
+END_SCORE
+
+// RIGHT: count = 1, then the single volume number
+SCORE 1
+1 TRACK
+GRID GRID_ENERGY
+VOLUME SUM 1 1
+END_SCORE
+```
+
+The same pattern applies to `VOLUME LIST`, `FRONTIER LIST/SUM` (count is in *pairs*), `CELL LIST/SUM` and `POINT LIST`. When the error message says "last block keyword read was: SCORE … next word is : //", suspect a missing count somewhere in the score entries before that comment.
 
 ## How to answer a request
 
 1. Do Step 0 with the user; ask only for what is missing.
-2. Write the deck block by block in the order above, applying the three house rules, reading each block's chapter in `../tripoli4/docs/` first.
-3. Run the Step 12 checklist.
+2. Write the deck block by block in the order above, applying the four house rules (rule 4 — count-then-list — on every list), reading each block's chapter in `../tripoli4/docs/` first.
+3. Run the Step 12 checklist, including the count-then-list audit.
 4. Deliver the deck with, for each block, the guide chapter and PDF page used, e.g. "(ch. 12 *Defining sources*, PDF p. 141)". State plainly any value you assumed.
