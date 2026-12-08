@@ -8,6 +8,7 @@ Each code is one skill. The agent sees only the skill's name and description, an
 skills/
 ├── tripoli4/              # TRIPOLI-4® v12 user guide (CEA-R-6599, PDF)
 │   ├── SKILL.md           # when to use + how to navigate + topic → chapter map
+│   ├── deck-building.md   # hand-written: strict procedure to write a new input deck
 │   └── docs/              # generated: one .md per chapter, TOC.md, _meta.json
 ├── tripoli5/              # TRIPOLI-5® docs (tripoli5.asnr.dev, Sphinx site)
 │   ├── SKILL.md
