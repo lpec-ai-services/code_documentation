@@ -36,7 +36,11 @@ skills/
 ├── vtk/                   # VTK in Python: 900 examples (classic + Pythonic API), VTK Textbook, user docs
 ├── uranie/                # Uranie user manual (Python): modules + 985 runnable code blocks
 ├── icoco/                 # ICoCo v2 coupling norm (C++ header contract) + official Python implementation
-└── c3po/                  # C3PO coupling platform: overview, code integration, API, example couplings
+├── c3po/                  # C3PO coupling platform: overview, code integration, API, example couplings
+└── changelog/             # writing skill (not a code): CHANGELOG.md to Keep a Changelog 1.0.0 + SemVer 2.0.0
+    ├── SKILL.md           # strict procedure: classify, write, choose the version, release, verify
+    ├── docs/              # both specs in Markdown (KaC 1.0.0 page + example, SemVer 2.0.0 verbatim)
+    └── scripts/changelog.py  # check (lint) / bump (next version) / release (move [Unreleased])
 tools/
 ├── pdf2md.py              # PDF manual  → chapter Markdown + TOC (uses the PDF bookmarks)
 ├── sphinx2md.py           # published Sphinx site → page Markdown + INDEX (searchindex.js or a local copy; Doxygen HTML too)

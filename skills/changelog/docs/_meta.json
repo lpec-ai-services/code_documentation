@@ -1,0 +1,18 @@
+{
+  "keepachangelog-1.0.0.md": {
+    "spec": "Keep a Changelog 1.0.0",
+    "url": "https://keepachangelog.com/en/1.0.0/",
+    "source": "https://github.com/olivierlacan/keep-a-changelog/blob/main/source/en/1.0.0/index.html.haml (page text) and https://github.com/olivierlacan/keep-a-changelog/blob/v1.0.0/CHANGELOG.md (example changelog shown on the page)",
+    "conversion": "HAML converted to Markdown by hand, wording unchanged",
+    "license": "MIT (keep-a-changelog repository)",
+    "retrieved": "2026-12-09"
+  },
+  "semver-2.0.0.md": {
+    "spec": "Semantic Versioning 2.0.0",
+    "url": "https://semver.org/spec/v2.0.0.html",
+    "source": "https://github.com/semver/semver/blob/master/semver.md",
+    "conversion": "verbatim copy",
+    "license": "CC BY 3.0",
+    "retrieved": "2026-12-09"
+  }
+}
